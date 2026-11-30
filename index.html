@@ -320,7 +320,7 @@
                     </div>
                 </div>
 
-                <!-- 🆕 Filter Bar: Search diganti Dropdown Vendor -->
+                <!-- Filter dan pencarian nama pelanggan PAL -->
                 <div id="palFilterBar" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-3">
                         <h5 class="font-semibold text-slate-700 text-sm flex items-center">
@@ -330,7 +330,14 @@
                             <i class="fas fa-undo mr-1"></i>Reset Filter
                         </button>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                    <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input id="searchNamaPal" type="search" oninput="filterPalTable()"
+                                placeholder="Cari nama pelanggan..."
+                                aria-label="Cari nama pelanggan PAL"
+                                class="w-full border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
                         <select id="filterVendor" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">Semua Vendor</option>
                         </select>
@@ -344,6 +351,7 @@
                             <option value="">Keterangan Bayar</option>
                             <option>BELUM BAYAR BP</option>
                             <option>BAYAR BP AP2T</option>
+                            <option>Sudah setor bank dan blokir BP</option>
                         </select>
                         <select id="filterStatus" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">Semua Status</option>
@@ -951,13 +959,15 @@
         
         const total = pd.length;
         const lunas = pd.filter(function(r) { return /BAYAR|LUNAS/i.test(r.ketBayar); }).length;
-        const prioritasTinggi = pd.filter(function(r) { return /KDMP|SPPG|MBG/i.test(r.kategori); }).length;
+        // Hitung hanya baris pelanggan yang memiliki isi pada kolom KATEGORI PRIORITAS (SAR).
+        // Baris dengan kategori kosong tidak ikut dihitung.
+        const prioritasTinggi = pd.filter(function(r) { return String(r.kategori || '').trim() !== ''; }).length;
         
         document.getElementById('palKpiTotal').innerText = total;
         document.getElementById('palKpiLunas').innerText = lunas;
         document.getElementById('palKpiPrioritas').innerText = prioritasTinggi;
         
-        // 🆕 Ganti search → filter vendor
+        // Ambil kata kunci pencarian dan nilai filter lainnya
         const vendor = document.getElementById('filterVendor').value;
         const ulp = document.getElementById('filterUlp').value;
         const bayar = document.getElementById('filterBayar').value;
@@ -965,13 +975,15 @@
         const kategori = document.getElementById('filterKategori').value;
         
         const norm = function(s) { return String(s || '').trim().toUpperCase().replace(/\s+/g, ' '); };
+        const searchNama = norm(document.getElementById('searchNamaPal').value);
         const filtered = pd.filter(function(r) {
+            const matchNama = !searchNama || norm(r.nama).includes(searchNama);
             const matchVendor = !vendor || norm(r.vendor) === norm(vendor); // 🆕 exact match vendor
             const matchUlp = !ulp || r.ulp === ulp;
             const matchBayar = !bayar || r.ketBayar === bayar;
             const matchStatus = !status || norm(r.status) === norm(status);
             const matchKategori = !kategori || r.kategori === kategori;
-            return matchVendor && matchUlp && matchBayar && matchStatus && matchKategori;
+            return matchNama && matchVendor && matchUlp && matchBayar && matchStatus && matchKategori;
         });
         
         document.getElementById('palRowCount').innerText = filtered.length;
@@ -986,7 +998,13 @@
         tbody.innerHTML = filtered.map(function(r, i) {
             const noAgenda = r.noAgenda || ('row_' + i);
             const statusBadge = palStatusBadgeClass(r.status);
-            const bayarBadge = /BAYAR|LUNAS/i.test(r.ketBayar) ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold';
+            const ketBayarNorm = String(r.ketBayar || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            // Status belum bayar diberi warna kuning; status pembayaran yang sudah benar tetap hijau.
+            const bayarBadge = ketBayarNorm === 'BELUM BAYAR BP'
+                ? 'text-amber-500 font-semibold'
+                : (/BAYAR|LUNAS/i.test(ketBayarNorm) || ketBayarNorm === 'SUDAH SETOR BANK DAN BLOKIR BP')
+                    ? 'text-emerald-600 font-semibold'
+                    : 'text-rose-600 font-semibold';
             
             const isHidden = !palVisibleKategori.has(noAgenda);
             let kategoriCell = '';
@@ -1028,8 +1046,9 @@
 
     function filterPalTable() { renderPalMonitoring(); }
 
-    // 🆕 Reset filter (search diganti vendor)
+    // Reset pencarian nama dan seluruh filter PAL
     function resetPalFilter() {
+        document.getElementById('searchNamaPal').value = '';
         document.getElementById('filterVendor').value = '';
         document.getElementById('filterUlp').value = '';
         document.getElementById('filterBayar').value = '';
