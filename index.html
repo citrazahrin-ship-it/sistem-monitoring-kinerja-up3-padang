@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Monitoring Kinerja - UP3 PLN Padang</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .pln-blue { background-color: #00AFF0; }
+        .pln-cyan { background-color: #00A2E9; }
+        .pln-yellow { background-color: #FFF200; }
+        .nav-btn.active { background-color: rgba(255,255,255,0.15); color: white; }
+        .kategori-hidden { color: #94a3b8; letter-spacing: 2px; font-family: monospace; }
+        .kategori-toggle { cursor: pointer; transition: all 0.2s; }
+        .kategori-toggle:hover { transform: scale(1.1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+<div class="flex h-screen overflow-hidden">
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="w-64 pln-blue text-white flex flex-col justify-between shadow-xl z-20">
+        <div>
+            <div class="p-5 flex items-center space-x-3 border-b border-blue-800">
+                <div class="w-10 h-10 rounded-lg bg-white flex items-center justify-center shadow overflow-hidden">
+                    <img src="https://drive.google.com/thumbnail?id=1M97MeE55UzQQtnIpKRYx1UaXJkiCaJMB&sz=w512" 
+                         alt="Logo PLN" 
+                         class="w-full h-full object-contain"
+                         onerror="this.style.display='none'; document.getElementById('plnFallbackIcon').style.display='block';">
+                    <i id="plnFallbackIcon" class="fas fa-bolt text-blue-900 text-xl" style="display:none;"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base tracking-wide leading-tight">PLN UP3 PADANG</h1>
+                    <p class="text-xs text-blue-200">Sistem Monitoring Kinerja</p>
+                </div>
+            </div>
+            
+            <div class="p-4 bg-blue-900/50 m-3 rounded-xl border border-blue-700/50">
+                <label class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold block mb-1.5">
+                    <i class="fas fa-user-shield mr-1"></i> Simulasi Hak Akses:
+                </label>
+                <select id="roleSwitcher" onchange="switchRole()" class="w-full bg-white text-slate-800 text-sm font-semibold rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    <option value="admin">Admin (Full Akses & Entri)</option>
+                    <option value="viewer">Viewer (Monitoring & Unduh)</option>
+                </select>
+            </div>
+            
+            <nav class="px-3 space-y-1.5 mt-2">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-white font-medium text-sm transition hover:bg-white/10">
+                    <i class="fas fa-chart-pie w-5 text-yellow-400"></i><span>Dashboard & Laporan</span>
+                </button>
+                <button onclick="switchTab('pal')" id="nav-pal" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-white font-medium text-sm transition hover:bg-white/10">
+                    <i class="fas fa-bolt w-5 text-yellow-400"></i><span>Monitoring Data PAL</span>
+                </button>
+                <div id="adminMenuSection" class="pt-3">
+                    <p class="px-4 text-[11px] font-semibold uppercase tracking-wider text-blue-300 mb-2">Menu Input Data (Admin)</p>
+                    <button onclick="switchTab('upload')" id="nav-upload" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-blue-100 hover:bg-white/10 font-medium text-sm transition">
+                        <i class="fas fa-cloud-upload-alt w-5 text-cyan-300"></i><span>Upload Data Laporan</span>
+                    </button>
+                    <button onclick="switchTab('entri')" id="nav-entri" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-blue-100 hover:bg-white/10 font-medium text-sm transition">
+                        <i class="fas fa-edit w-5 text-cyan-300"></i><span>Entri Harian & Verifikasi</span>
+                    </button>
+                </div>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-blue-800 text-xs text-blue-200">
+            <div class="flex items-center space-x-2 mb-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Sistem Aktif • UP3 Padang</span>
+            </div>
+            <p class="text-[11px] text-blue-300">Prototipe Aplikasi Magang</p>
+        </div>
+    </aside>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-sm z-10">
+            <div>
+                <h2 id="pageTitle" class="text-xl font-bold text-slate-800">Dashboard Monitoring & Laporan</h2>
+                <p id="pageSubtitle" class="text-xs text-slate-500">Pantau capaian target, realisasi, dan unduh laporan unit layanan</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="roleBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                    <i class="fas fa-crown mr-1"></i> Mode: ADMIN
+                </span>
+                <div class="flex items-center space-x-2 border-l pl-4 border-slate-200">
+                    <div class="w-9 h-9 rounded-full pln-cyan text-white flex items-center justify-center font-bold text-sm">UP3</div>
+                    <div class="hidden sm:block text-left">
+                        <p class="text-xs font-bold text-slate-700">Petugas Kinerja</p>
+                        <p class="text-[11px] text-slate-400">PLN UP3 Padang</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 space-y-6">
+            
+            <!-- ================= TAB: DASHBOARD ================= -->
+            <section id="tab-dashboard" class="space-y-6">
+                <div id="statusBanner" class="hidden items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-sm">
+                    <span id="statusBannerText"><i class="fas fa-wifi-slash mr-1.5"></i> Memuat status data...</span>
+                    <button onclick="loadView(selectedView)" class="px-3 py-1 rounded-lg bg-white/30 hover:bg-white/50 transition">
+                        <i class="fas fa-sync-alt mr-1"></i> Coba lagi
+                    </button>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5"><i class="far fa-calendar-alt mr-1 text-blue-600"></i> 1. Pilih Periode</label>
+                                <select id="filterPeriode" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl px-3 py-2.5">
+                                    <option>November 2026 (Bulan Berjalan)</option>
+                                    <option>Oktober 2026</option>
+                                    <option>Triwulan IV - 2026</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5"><i class="fas fa-file-alt mr-1 text-blue-600"></i> 2. Jenis Laporan</label>
+                                <select id="filterJenis" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl px-3 py-2.5">
+                                    <option>Penambahan Daya (MVA)</option>
+                                    <option>Penjualan Tenaga Listrik (kWh)</option>
+                                    <option>Monitoring PAL</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5"><i class="fas fa-eye mr-1 text-blue-600"></i> 3. Tampilan Data</label>
+                                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                                    <button id="btnViewGrafis" onclick="setViewMode('grafis')" class="py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-700 shadow-sm transition">
+                                        <i class="fas fa-chart-bar mr-1"></i> Grafis
+                                    </button>
+                                    <button id="btnViewDetil" onclick="setViewMode('detil')" class="py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition">
+                                        <i class="fas fa-table mr-1"></i> Detil Tabel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="border-t lg:border-t-0 lg:border-l pt-4 lg:pt-0 lg:pl-5 border-slate-200">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5"><i class="fas fa-download mr-1 text-emerald-600"></i> 4. Download Laporan</label>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="triggerDownload('excel')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+                                    <i class="fas fa-file-excel mr-1.5"></i> Excel
+                                </button>
+                                <button onclick="triggerDownload('pdf')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition">
+                                    <i class="fas fa-file-pdf mr-1.5"></i> PDF
+                                </button>
+                                <button onclick="triggerDownload('jpg')" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition">
+                                    <i class="fas fa-image mr-1.5"></i> JPG Grafis
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div><p class="text-xs font-medium text-slate-500">Total Target ΔDaya</p><h3 id="kpiTarget" class="text-2xl font-bold text-slate-800 mt-1">48,14 MVA</h3></div>
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fas fa-bullseye"></i></div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3">Sesuai RKAP UP3 Padang</p>
+                    </div>
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div><p class="text-xs font-medium text-slate-500">Realisasi Kumulatif ΔDaya</p><h3 id="kpiRealisasi" class="text-2xl font-bold text-emerald-600 mt-1">58,647 MVA</h3></div>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fas fa-chart-line"></i></div>
+                        </div>
+                        <p class="text-xs text-emerald-600 font-medium mt-3"><i class="fas fa-arrow-up mr-1"></i> di atas target</p>
+                    </div>
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div><p class="text-xs font-medium text-slate-500">Persentase Capaian</p><h3 id="kpiPersen" class="text-2xl font-bold text-blue-600 mt-1">121,83%</h3></div>
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center"><i class="fas fa-percentage"></i></div>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-1.5 mt-3"><div id="kpiBar" class="bg-blue-600 h-1.5 rounded-full" style="width: 100%"></div></div>
+                    </div>
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div><p class="text-xs font-medium text-slate-500">Sumber Data</p><h3 class="text-sm font-bold text-slate-800 mt-1">Google Sheets</h3></div>
+                            <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><i class="fas fa-cloud"></i></div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3">DAYA • PELANGGAN • PAL</p>
+                    </div>
+                </div>
+
+                <div id="viewGrafisContainer" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <div>
+                                <h4 id="chartTitle" class="font-bold text-slate-800">Grafik Target vs Realisasi ΔDaya per ULP</h4>
+                                <p class="text-xs text-slate-500">Data langsung dari sheet DAYA (MVA)</p>
+                            </div>
+                            <span class="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg font-semibold">Mode: Grafis</span>
+                        </div>
+                        <div class="h-72"><canvas id="mainChart"></canvas></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <h4 class="font-bold text-slate-800 mb-1">Kontribusi Realisasi ΔDaya per ULP</h4>
+                        <p class="text-xs text-slate-500 mb-4">Distribusi MVA kumulatif</p>
+                        <div class="h-60 flex items-center justify-center"><canvas id="ulpChart"></canvas></div>
+                    </div>
+                </div>
+
+                <div id="viewDetilContainer" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex flex-col gap-3">
+                        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+                            <div>
+                                <h4 id="detilTitle" class="font-bold text-slate-800">Rincian — November 2026</h4>
+                                <p id="detilSubtitle" class="text-xs text-slate-500">Data live</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span id="syncBadge" class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-semibold">
+                                    <i class="fas fa-database mr-1"></i> Menghubungkan...
+                                </span>
+                                <button onclick="loadView(selectedView)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition">
+                                    <i class="fas fa-sync-alt mr-1"></i> Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-xl border border-slate-200 max-w-xl">
+                            <button id="tabSheetDaya" onclick="loadView('daya')" class="py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-700 shadow-sm transition">
+                                <i class="fas fa-bolt mr-1"></i> DAYA
+                            </button>
+                            <button id="tabSheetPelanggan" onclick="loadView('pelanggan')" class="py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition">
+                                <i class="fas fa-users mr-1"></i> PELANGGAN
+                            </button>
+                            <button id="tabSheetGabung" onclick="loadView('combined')" class="py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition">
+                                <i class="fas fa-layer-group mr-1"></i> GABUNGAN
+                            </button>
+                            <button id="tabSheetPal" onclick="loadView('pal')" class="py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition">
+                                <i class="fas fa-clipboard-list mr-1"></i> PAL
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead><tr id="detailHeadRow" class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200"></tr></thead>
+                            <tbody id="detailTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                    <div class="px-5 py-2 text-[11px] text-slate-500 border-t border-slate-100 flex flex-wrap gap-4">
+                        <span><span class="text-emerald-600 font-bold">●</span> Realisasi ≥ Target</span>
+                        <span><span class="text-rose-600 font-bold">●</span> Realisasi &lt; Target</span>
+                        <span class="ml-auto">Sinkron: <span id="lastSync">-</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: MONITORING DATA PAL ================= -->
+            <section id="tab-pal" class="hidden space-y-6">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-2 mb-1">
+                                <h3 class="font-bold text-slate-800 text-lg">Sinkronisasi Data PAL (Google Spreadsheet)</h3>
+                                <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-semibold rounded-full">
+                                    <i class="fas fa-sync-alt mr-1"></i>Auto-Sync Aktif
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500">Data pelanggan, pembayaran, vendor, material, dan progres konstruksi ditarik otomatis dari Spreadsheet.</p>
+                            <div class="flex items-center space-x-2 mt-3">
+                                <span id="palSyncBadge" class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <i class="fas fa-database"></i><span>Menghubungkan...</span>
+                                </span>
+                                <button onclick="pullPalData()" class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition">
+                                    <i class="fas fa-sync-alt"></i><span>Refresh</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <input id="csvLinkInput" type="text" placeholder="Tempel link CSV Google Spreadsheet..." 
+                                class="w-72 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button onclick="pullPalData()" class="px-4 py-2 pln-blue hover:bg-blue-900 text-white text-sm font-semibold rounded-xl transition flex items-center">
+                                <i class="fas fa-cloud-download-alt mr-1.5"></i> Tarik Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-medium text-slate-500">Total Permohonan PAL</p>
+                                <h3 id="palKpiTotal" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fas fa-users"></i></div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3">Seluruh ULP UP3 Padang</p>
+                    </div>
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-medium text-slate-500">Sudah Bayar / Lunas</p>
+                                <h3 id="palKpiLunas" class="text-3xl font-bold text-emerald-600 mt-1">0</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fas fa-money-check-alt"></i></div>
+                        </div>
+                        <p class="text-xs text-emerald-600 font-medium mt-3">Siap proses konstruksi</p>
+                    </div>
+                    <div class="bg-white py-3 px-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-medium text-slate-500">Kategori Prioritas Tinggi</p>
+                                <h3 id="palKpiPrioritas" class="text-3xl font-bold text-rose-600 mt-1">0</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fas fa-exclamation-triangle"></i></div>
+                        </div>
+                        <p class="text-xs text-rose-600 font-medium mt-3">Perlu atensi percepatan</p>
+                    </div>
+                </div>
+
+                <!-- 🆕 Filter Bar: Search diganti Dropdown Vendor -->
+                <div id="palFilterBar" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-3">
+                        <h5 class="font-semibold text-slate-700 text-sm flex items-center">
+                            <i class="fas fa-filter text-blue-600 mr-2"></i> Filter Data PAL
+                        </h5>
+                        <button onclick="resetPalFilter()" class="text-xs text-blue-600 hover:text-blue-800 font-semibold">
+                            <i class="fas fa-undo mr-1"></i>Reset Filter
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <select id="filterVendor" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Semua Vendor</option>
+                        </select>
+                        <select id="filterUlp" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Semua ULP</option>
+                            <option>BELANTI</option><option>TABING</option><option>INDARUNG</option>
+                            <option>PARIAMAN</option><option>LUBUK ALUNG</option><option>SICINCIN</option>
+                            <option>PAINAN</option><option>BALAI SELASA</option><option>MENTAWAI</option><option>KURANJI</option>
+                        </select>
+                        <select id="filterBayar" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Keterangan Bayar</option>
+                            <option>BELUM BAYAR BP</option>
+                            <option>BAYAR BP AP2T</option>
+                        </select>
+                        <select id="filterStatus" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Semua Status</option>
+                            <option>NODIN SAR KE REN</option>
+                            <option>SELESAI</option>
+                            <option>WO KE VENDOR</option>
+                            <option>RESERVASI MATERIAL</option>
+                            <option>PENGAMBILAN MDU</option>
+                            <option>PEKERJAAN KONSTRUKSI</option>
+                            <option>MENUNGGU KESIAPAN IML</option>
+                            <option>NODIN PEMASANGAN APP</option>
+                            <option>WO KE VENDOR KHS</option>
+                            <option>PDL PEREMAJAAN</option>
+                        </select>
+                        <select id="filterKategori" onchange="filterPalTable()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Kategori Prioritas</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Tabel PAL -->
+                <div id="palTableContainer" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-white flex justify-between items-center">
+                        <div>
+                            <h4 class="font-bold text-slate-800 flex items-center">
+                                <i class="fas fa-bolt text-yellow-500 mr-2"></i>
+                                Daftar Monitoring Pelanggan PAL
+                            </h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Sheet "New MONITORING PAL" (sinkronisasi langsung)</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="openPalSpreadsheet()" class="px-3 py-1.5 bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition flex items-center">
+                                <i class="fas fa-table mr-1.5"></i> Spreadsheet <i class="fas fa-external-link-alt ml-1 text-[9px]"></i>
+                            </button>
+                            <button onclick="exportPalExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition flex items-center">
+                                <i class="fas fa-file-excel mr-1.5"></i> Export Excel
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                    <th class="p-3">No</th>
+                                    <th class="p-3">Nama Pelanggan</th>
+                                    <th class="p-3">Daya Baru (VA)</th>
+                                    <th class="p-3">ULP</th>
+                                    <th class="p-3">Keterangan Bayar</th>
+                                    <th class="p-3">Status</th>
+                                    <th class="p-3">Jenis Permohonan</th>
+                                    <th class="p-3">Vendor</th>
+                                    <th class="p-3">Catatan Material</th>
+                                    <th class="p-3">% Pekerjaan</th>
+                                    <th class="p-3">Estimasi Selesai</th>
+                                    <th class="p-3">
+                                        <div class="flex items-center justify-center space-x-1">
+                                            <span>Kategori</span>
+                                            <span class="text-[9px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full font-semibold">
+                                                <i class="fas fa-lock mr-0.5"></i>Private
+                                            </span>
+                                        </div>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="palMonitoringBody" class="divide-y divide-slate-100 text-sm">
+                                <tr><td colspan="12" class="p-8 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data PAL...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="px-5 py-2 text-[11px] text-slate-500 border-t border-slate-100 flex justify-between">
+                        <span>Menampilkan <strong id="palRowCount">0</strong> dari <strong id="palTotalCount">0</strong> data</span>
+                        <span>Terakhir sync: <span id="palLastSync">-</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: UPLOAD ================= -->
+            <section id="tab-upload" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-3xl">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center text-lg"><i class="fas fa-file-upload"></i></div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">Upload Data Laporan Massal</h3>
+                            <p class="text-xs text-slate-500">Simulasi prototipe</p>
+                        </div>
+                    </div>
+                    <div id="dropzone" onclick="document.getElementById('fileInput').click()" class="border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 rounded-2xl p-8 text-center cursor-pointer transition">
+                        <input type="file" id="fileInput" class="hidden" accept=".xlsx,.xls,.csv" onchange="handleFileSelect(event)">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-blue-500 mb-3"></i>
+                        <p class="text-sm font-semibold text-slate-700" id="fileNameDisplay">Klik untuk memilih file atau seret file ke sini</p>
+                    </div>
+                    <div class="mt-6 flex justify-end">
+                        <button onclick="processUpload()" class="px-5 py-2.5 pln-blue text-white text-sm font-semibold rounded-xl">
+                            <i class="fas fa-check-circle mr-1.5"></i> Proses & Simpan Data
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB: ENTRI ================= -->
+            <section id="tab-entri" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-4xl mx-auto">
+                    <div class="flex items-center space-x-3 mb-6 pb-4 border-b border-slate-100">
+                        <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg"><i class="fas fa-database"></i></div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">Update Data ke Google Spreadsheet</h3>
+                            <p class="text-xs text-slate-500">Pilih sheet tujuan (DAYA / PELANGGAN).</p>
+                        </div>
+                    </div>
+                    <form id="formUpdateData" onsubmit="submitToSpreadsheet(event)" class="space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5"><i class="fas fa-table mr-1 text-blue-600"></i> Pilih Sheet Tujuan</label>
+                                <select id="inputSheet" onchange="updateFormLabels()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold">
+                                    <option value="DAYA">📊 DAYA (MVA)</option>
+                                    <option value="PELANGGAN">👥 PELANGGAN (Pelanggan)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Unit Layanan (ULP)</label>
+                                <select id="inputUlp" onchange="autoFillKodeUnit()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" required>
+                                    <option value="">-- Pilih ULP --</option>
+                                    <option value="13101|BELANTI">BELANTI</option><option value="13102|TABING">TABING</option>
+                                    <option value="13103|INDARUNG">INDARUNG</option><option value="13104|PARIAMAN">PARIAMAN</option>
+                                    <option value="13105|LUBUK ALUNG">LUBUK ALUNG</option><option value="13106|SICINCIN">SICINCIN</option>
+                                    <option value="13107|PAINAN">PAINAN</option><option value="13108|BALAI SELASA">BALAI SELASA</option>
+                                    <option value="13111|MENTAWAI">MENTAWAI</option><option value="13112|KURANJI">KURANJI</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kode Unit</label>
+                                <input type="text" id="inputKodeUnit" readonly class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-mono">
+                            </div>
+                            <div>
+                                <label id="labelCol1" class="block text-xs font-semibold text-slate-700 mb-1.5">PBD Nov (VA)</label>
+                                <input type="number" id="inputCol1" placeholder="Kosongkan jika tidak diubah" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label id="labelCol2" class="block text-xs font-semibold text-slate-700 mb-1.5">Target Δ Daya (MVA)</label>
+                                <input type="number" step="0.001" id="inputCol2" placeholder="Kosongkan jika tidak diubah" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label id="labelCol3" class="block text-xs font-semibold text-slate-700 mb-1.5">Realisasi Kumulatif Δ Daya (MVA)</label>
+                                <input type="number" step="0.001" id="inputCol3" placeholder="Contoh: 58.647" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
+                            <button type="button" onclick="resetForm()" class="px-5 py-2.5 text-slate-600 hover:bg-slate-100 text-sm font-semibold rounded-xl">Reset</button>
+                            <button type="submit" id="btnSubmit" class="px-6 py-2.5 pln-blue text-white text-sm font-semibold rounded-xl">
+                                <i class="fas fa-save mr-2"></i> <span id="btnText">Simpan ke Spreadsheet</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- MODAL & TOAST -->
+<div id="downloadModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mx-auto mb-4"><i class="fas fa-check-circle"></i></div>
+        <h3 class="text-lg font-bold text-slate-800">Download Selesai (Finish)</h3>
+        <p id="downloadModalDesc" class="text-xs text-slate-500 mt-2"></p>
+        <button onclick="closeModal()" class="mt-5 w-full py-2.5 pln-blue text-white text-sm font-semibold rounded-xl">Selesai & Kembali</button>
+    </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center space-x-2 z-50 max-w-sm">
+    <i class="fas fa-info-circle text-yellow-400"></i>
+    <span id="toastMsg"></span>
+</div>
+
+<script>
+    // ============================================================
+    //  KONFIGURASI
+    // ============================================================
+    const SHEET_ID = '10g1uMzQ9L7oceXEpv0t8vf-Rp7UgUMcC';
+    const GID_DAYA = '2028958647';
+    const GID_PELANGGAN = '1419376940';
+    const PAL_SHEET_ID = '1-87FG9ayYfpWxSosrrUhHg6WITYb8j7tOAqwa70ODcw';
+    const PAL_GID = '593930087';
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbykI97fwVqQNImzhpBmQ8hoCItOrUbEaHFDlyvHMeVKStSdBaG2HCbW5biERnuNh6io/exec';
+    
+    const COL_DAYA = { kode: 1, ulp: 2, pb: 8, target: 10, real: 12 };
+    const COL_PELANGGAN = { kode: 1, ulp: 2, pb: 7, target: 8, real: 10 };
+    
+    const PAL_KEYS = {
+        nama: 'nama pelanggan', ulp: 'ulp', ketBayar: 'keterangan bayar', status: 'status',
+        jenis: 'jenis permohonan', vendor: 'vendor pelaksana',
+        catatanMaterial: ['catatan material', 'catatan material yang kurang', 'material yang kurang'],
+        dayaBaru: ['daya baru', 'daya baru (sar)', 'daya baru (va)', 'daya (va)'],
+        progress: 'progress pekerjaan', presentase: 'presentase pekerjaan',
+        estimasi: ['estimasi selesai', 'estimasi'], 
+        kategori: ['kategori prioritas', 'kategori', 'prioritas'],
+        noAgenda: 'no agenda'
+    };
+    
+    const FORM_CONFIG = {
+        DAYA: { c1: 'PBD Nov (VA)', c2: 'Target Δ Daya (MVA)', c3: 'Realisasi Kumulatif Δ Daya (MVA)', s1: '1', s2: '0.001', s3: '0.001' },
+        PELANGGAN: { c1: 'PB November (Pelanggan)', c2: 'Target Δ Pelanggan', c3: 'Realisasi Kumulatif ΔPlg', s1: '1', s2: '1', s3: '1' }
+    };
+
+    const fallbackDaya = [
+        { kode: '13100', ulp: 'UP3 PADANG', pb: 3695750, target: 48.14, real: 58.647, total: true },
+        { kode: '13101', ulp: 'BELANTI', pb: 452100, target: 9.35, real: 8.98 },
+        { kode: '13102', ulp: 'TABING', pb: 638950, target: 7.33, real: 9.49 },
+        { kode: '13103', ulp: 'INDARUNG', pb: 648500, target: 9.63, real: 10.19 },
+        { kode: '13104', ulp: 'PARIAMAN', pb: 408000, target: 4.81, real: 4.69 },
+        { kode: '13105', ulp: 'LUBUK ALUNG', pb: 209650, target: 0.49, real: 3.10 },
+        { kode: '13106', ulp: 'SICINCIN', pb: 120700, target: 1.52, real: 2.91 },
+        { kode: '13107', ulp: 'PAINAN', pb: 323450, target: 2.41, real: 3.81 },
+        { kode: '13108', ulp: 'BALAI SELASA', pb: 316300, target: 4.70, real: 5.88 },
+        { kode: '13111', ulp: 'MENTAWAI', pb: 59300, target: 1.15, real: 1.55 },
+        { kode: '13112', ulp: 'KURANJI', pb: 518800, target: 6.75, real: 8.06 }
+    ];
+    const fallbackPelanggan = [
+        { kode: '13100', ulp: 'UP3 PADANG', pb: 2090, target: 23870, real: 27176, total: true },
+        { kode: '13101', ulp: 'BELANTI', pb: 148, target: 2029, real: 2486 },
+        { kode: '13102', ulp: 'TABING', pb: 469, target: 4667, real: 5499 },
+        { kode: '13103', ulp: 'INDARUNG', pb: 508, target: 3865, real: 4606 },
+        { kode: '13104', ulp: 'PARIAMAN', pb: 148, target: 2078, real: 2219 },
+        { kode: '13105', ulp: 'LUBUK ALUNG', pb: 116, target: 1968, real: 2337 },
+        { kode: '13106', ulp: 'SICINCIN', pb: 57, target: 916, real: 973 },
+        { kode: '13107', ulp: 'PAINAN', pb: 310, target: 1887, real: 2179 },
+        { kode: '13108', ulp: 'BALAI SELASA', pb: 272, target: 2339, real: 2602 },
+        { kode: '13111', ulp: 'MENTAWAI', pb: 31, target: 703, real: 632 },
+        { kode: '13112', ulp: 'KURANJI', pb: 31, target: 3418, real: 3643 }
+    ];
+
+    let dayaData = null, pelangganData = null, palData = null;
+    let selectedView = 'daya';
+    let mainChart = null, ulpChart = null;
+    let palVisibleKategori = new Set();
+
+    // ============================================================
+    //  FUNGSI UTILITAS
+    // ============================================================
+    function setStatusBanner(live, err) {
+        const b = document.getElementById('statusBanner');
+        if (!b) return;
+        b.classList.remove('hidden', 'flex', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800', 'bg-rose-50', 'border-rose-300', 'text-rose-800');
+        if (live) {
+            b.classList.add('flex', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800');
+            document.getElementById('statusBannerText').innerHTML = '<i class="fas fa-cloud-download-alt mr-1.5"></i> Live: data real-time — ' + new Date().toLocaleTimeString('id-ID');
+        } else {
+            b.classList.add('flex', 'bg-rose-50', 'border-rose-300', 'text-rose-800');
+            document.getElementById('statusBannerText').innerHTML = '<i class="fas fa-exclamation-triangle mr-1.5"></i> ⚠️ DATA CADANGAN — ' + (err ? err.message : 'offline');
+        }
+    }
+
+    function toNumber(v) {
+        if (typeof v === 'number') return v;
+        const raw = String(v).replace(/[^\d.,-]/g, '');
+        if (raw === '' || raw === '-') return null;
+        const cleaned = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+        return Number(cleaned);
+    }
+
+    function esc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const fmtInt = n => n == null ? '-' : n.toLocaleString('id-ID');
+    const fmtMVA = n => n == null ? '-' : n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    const fmtVA = n => n == null ? '-' : n.toLocaleString('id-ID');
+
+    // ============================================================
+    //  HELPER CELL
+    // ============================================================
+    function palEstimasiCell(estimasi) {
+        if (!estimasi) return '<span class="text-slate-400 text-xs">-</span>';
+        return '<span class="text-xs text-slate-700 whitespace-nowrap"><i class="far fa-calendar-alt text-blue-500 mr-1"></i>' + esc(estimasi) + '</span>';
+    }
+
+    function palDayaBaruCell(daya) {
+        if (daya == null || daya === '') return '<span class="text-slate-400 text-xs">-</span>';
+        return '<span class="text-xs font-semibold text-amber-700 whitespace-nowrap">' + fmtVA(daya) + ' <span class="text-[10px] text-slate-500">VA</span></span>';
+    }
+
+    function palStatusBadgeClass(s) {
+        const t = String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+        if (t === 'SELESAI')                     return 'bg-emerald-100 text-emerald-700';
+        if (t === 'PEKERJAAN KONSTRUKSI')        return 'bg-amber-100 text-amber-700';
+        if (t === 'WO KE VENDOR')                return 'bg-blue-100 text-blue-700';
+        if (t === 'WO KE VENDOR KHS')            return 'bg-sky-100 text-sky-700';
+        if (t === 'NODIN SAR KE REN')            return 'bg-purple-100 text-purple-700';
+        if (t === 'NODIN PEMASANGAN APP')        return 'bg-violet-100 text-violet-700';
+        if (t === 'RESERVASI MATERIAL')          return 'bg-cyan-100 text-cyan-700';
+        if (t === 'PENGAMBILAN MDU')             return 'bg-indigo-100 text-indigo-700';
+        if (t === 'MENUNGGU KESIAPAN IML')       return 'bg-rose-100 text-rose-700';
+        if (t === 'PDL PEREMAJAAN')              return 'bg-orange-100 text-orange-700';
+        return 'bg-slate-100 text-slate-600';
+    }
+
+    function setPalSyncBadge(live, err) {
+        const b = document.getElementById('palSyncBadge');
+        if (!b) return;
+        if (live) {
+            b.className = 'inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            b.innerHTML = '<i class="fas fa-cloud-download-alt"></i><span>Live: Google Spreadsheet</span>';
+        } else {
+            b.className = 'inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+            b.innerHTML = '<i class="fas fa-exclamation-triangle"></i><span>' + (err ? 'Data Cadangan: ' + err.message : 'Data Cadangan') + '</span>';
+        }
+    }
+
+    // ============================================================
+    //  SYNC DROPDOWN STATUS, KATEGORI, & VENDOR
+    // ============================================================
+    function syncStatusFilter() {
+        const sel = document.getElementById('filterStatus');
+        if (!sel || !palData) return;
+        const existing = new Set(Array.from(sel.options).map(function(o) { return o.value; }));
+        const uniq = Array.from(new Set(palData.map(function(r) { return String(r.status || '').trim(); }))).filter(Boolean);
+        uniq.forEach(function(v) {
+            if (!existing.has(v)) {
+                const o = document.createElement('option');
+                o.value = v; o.textContent = v;
+                sel.appendChild(o); existing.add(v);
+            }
+        });
+    }
+
+    function syncKategoriFilter() {
+        const sel = document.getElementById('filterKategori');
+        if (!sel || !palData) return;
+        const existing = new Set(Array.from(sel.options).map(function(o) { return o.value; }));
+        const uniq = Array.from(new Set(palData.map(function(r) { return String(r.kategori || '').trim(); }))).filter(Boolean);
+        uniq.sort(function(a, b) { return a.localeCompare(b); });
+        uniq.forEach(function(v) {
+            if (!existing.has(v)) {
+                const o = document.createElement('option');
+                o.value = v; o.textContent = v;
+                sel.appendChild(o); existing.add(v);
+            }
+        });
+    }
+
+    // 🆕 Auto-isi dropdown Vendor dari data (urut abjad)
+    function syncVendorFilter() {
+        const sel = document.getElementById('filterVendor');
+        if (!sel || !palData) return;
+        const existing = new Set(Array.from(sel.options).map(function(o) { return o.value; }));
+        const uniq = Array.from(new Set(palData.map(function(r) { return String(r.vendor || '').trim(); }))).filter(Boolean);
+        uniq.sort(function(a, b) { return a.localeCompare(b); });
+        uniq.forEach(function(v) {
+            if (!existing.has(v)) {
+                const o = document.createElement('option');
+                o.value = v; o.textContent = v;
+                sel.appendChild(o); existing.add(v);
+            }
+        });
+    }
+
+    // ============================================================
+    //  HIDE/SHOW KATEGORI PER-BARIS
+    // ============================================================
+    function toggleKategoriRow(noAgenda) {
+        if (palVisibleKategori.has(noAgenda)) { palVisibleKategori.delete(noAgenda); }
+        else { palVisibleKategori.add(noAgenda); }
+        refreshKategoriCells();
+    }
+    
+    function refreshKategoriCells() {
+        const rows = document.querySelectorAll('#palMonitoringBody tr[data-noagenda]');
+        rows.forEach(function(row) {
+            const noAgenda = row.getAttribute('data-noagenda');
+            const cell = row.querySelector('.kategori-cell');
+            if (!cell) return;
+            const isHidden = !palVisibleKategori.has(noAgenda);
+            const originalValue = row.getAttribute('data-kategori-value') || '';
+            if (isHidden) {
+                cell.innerHTML = 
+                    '<div class="flex items-center justify-center space-x-1.5">' +
+                        '<span class="kategori-hidden text-xs">••••••</span>' +
+                        '<button onclick="toggleKategoriRow(\'' + esc(noAgenda) + '\')" class="kategori-toggle text-slate-400 hover:text-blue-600 p-1" title="Tampilkan Kategori">' +
+                            '<i class="fas fa-eye text-xs"></i>' +
+                        '</button>' +
+                    '</div>';
+            } else {
+                cell.innerHTML = 
+                    '<div class="flex items-center justify-center space-x-1.5">' +
+                        '<span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[11px] font-semibold" title="' + esc(originalValue) + '">' + esc(originalValue) + '</span>' +
+                        '<button onclick="toggleKategoriRow(\'' + esc(noAgenda) + '\')" class="kategori-toggle text-purple-500 hover:text-rose-600 p-1" title="Sembunyikan Kategori">' +
+                            '<i class="fas fa-eye-slash text-xs"></i>' +
+                        '</button>' +
+                    '</div>';
+            }
+        });
+    }
+
+    // ============================================================
+    //  FETCH & PARSE
+    // ============================================================
+    function fetchGviz(sid, gid, key, cb) {
+        const h = 'plnGviz_' + key + '_' + Date.now();
+        window[h] = function(json) { try { cb(json, null); } catch (e) { cb(null, e); } };
+        const s = document.createElement('script');
+        s.src = 'https://docs.google.com/spreadsheets/d/' + sid + '/gviz/tq?tqx=out:json;responseHandler:' + h + '&gid=' + gid + '&_cb=' + Date.now();
+        s.onerror = function() { cb(null, new Error('gagal memuat')); };
+        document.body.appendChild(s);
+        setTimeout(function() { if (!window[h + '_done']) cb(null, new Error('timeout')); }, 12000);
+        const o = window[h];
+        window[h] = function(j) { window[h + '_done'] = true; o(j); };
+    }
+
+    function parseFixed(json, COL) {
+        const rows = (json.table && json.table.rows) || [];
+        const m = rows.map(function(r) {
+            return (r.c || []).map(function(c) {
+                if (!c) return '';
+                if (typeof c.v === 'number') return c.v;
+                if (c.f != null && c.f !== '') return c.f;
+                return c.v != null ? c.v : '';
+            });
+        });
+        const out = [];
+        for (let i = 0; i < m.length; i++) {
+            const r = m[i];
+            const kode = String(r[COL.kode] ?? '').trim();
+            if (!/^\d{4,6}$/.test(kode)) continue;
+            out.push({
+                kode: kode, ulp: String(r[COL.ulp] ?? '').trim(),
+                pb: toNumber(r[COL.pb]), target: toNumber(r[COL.target]),
+                real: toNumber(r[COL.real]), total: kode === '13100'
+            });
+        }
+        return out;
+    }
+
+    function parsePAL(json) {
+        const rows = (json.table && json.table.rows) || [];
+        const m = rows.map(function(r) {
+            return (r.c || []).map(function(c) {
+                if (!c) return '';
+                if (typeof c.v === 'number') return c.v;
+                if (c.f != null && c.f !== '') return c.f;
+                return c.v != null ? c.v : '';
+            });
+        });
+        let h = -1;
+        for (let i = 0; i < Math.min(m.length, 12); i++) {
+            if (m[i].some(function(c) { return String(c).toLowerCase().includes('nama pelanggan'); })) { h = i; break; }
+        }
+        if (h < 0) throw new Error('Header PAL tidak ditemukan');
+        const norm = m[h].map(function(c) { return String(c).toLowerCase(); });
+        const idx = {};
+        Object.keys(PAL_KEYS).forEach(function(k) {
+            const kw = PAL_KEYS[k];
+            const list = Array.isArray(kw) ? kw : [kw];
+            idx[k] = -1;
+            for (let j = 0; j < list.length; j++) {
+                const f = norm.findIndex(function(x) { return x.includes(list[j]); });
+                if (f >= 0) { idx[k] = f; break; }
+            }
+        });
+        if (idx.estimasi < 0 && idx.presentase >= 0) idx.estimasi = idx.presentase + 1;
+        if (idx.dayaBaru < 0) idx.dayaBaru = 15;
+        if (idx.catatanMaterial < 0) idx.catatanMaterial = 27;
+        if (idx.kategori < 0) idx.kategori = 1;
+        
+        console.log('=== PAL COLMAP ===', idx);
+        
+        const out = [];
+        for (let i = h + 1; i < m.length; i++) {
+            const r = m[i];
+            const nama = String(r[idx.nama] ?? '').trim();
+            const ulp = String(r[idx.ulp] ?? '').trim();
+            if (!nama || nama.toLowerCase().includes('pelanggan') || !ulp) continue;
+            out.push({
+                noAgenda: idx.noAgenda >= 0 ? String(r[idx.noAgenda] ?? '').trim() : '',
+                nama: nama, ulp: ulp,
+                ketBayar: idx.ketBayar >= 0 ? String(r[idx.ketBayar] ?? '').trim() : '',
+                status: idx.status >= 0 ? String(r[idx.status] ?? '').trim() : '',
+                jenis: idx.jenis >= 0 ? String(r[idx.jenis] ?? '').trim() : '',
+                vendor: idx.vendor >= 0 ? String(r[idx.vendor] ?? '').trim() : '',
+                catatanMaterial: idx.catatanMaterial >= 0 ? String(r[idx.catatanMaterial] ?? '').trim() : '',
+                dayaBaru: idx.dayaBaru >= 0 ? toNumber(r[idx.dayaBaru]) : null,
+                progress: idx.progress >= 0 ? String(r[idx.progress] ?? '').trim() : '',
+                presentase: idx.presentase >= 0 ? String(r[idx.presentase] ?? '').trim() : '',
+                estimasi: idx.estimasi >= 0 ? String(r[idx.estimasi] ?? '').trim() : '',
+                kategori: idx.kategori >= 0 ? String(r[idx.kategori] ?? '').trim() : ''
+            });
+        }
+        return out;
+    }
+
+    // ============================================================
+    //  LOAD VIEW
+    // ============================================================
+    function loadView(view) {
+        selectedView = view;
+        updateSheetButtons();
+        document.getElementById('detailTableBody').innerHTML = '<tr><td colspan="12" class="p-8 text-center text-slate-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</td></tr>';
+
+        if (view === 'daya') {
+            fetchGviz(SHEET_ID, GID_DAYA, 'daya', function(j, e) {
+                if (j) { dayaData = parseFixed(j, COL_DAYA); updateKpiAndCharts(dayaData); renderDetail(true, e); }
+                else renderDetail(false, e);
+            });
+        } else if (view === 'pelanggan') {
+            fetchGviz(SHEET_ID, GID_PELANGGAN, 'pelanggan', function(j, e) {
+                if (j) { pelangganData = parseFixed(j, COL_PELANGGAN); renderDetail(true, e); }
+                else renderDetail(false, e);
+            });
+        } else if (view === 'pal') {
+            fetchGviz(PAL_SHEET_ID, PAL_GID, 'pal', function(j, e) {
+                if (j) { try { palData = parsePAL(j); renderPalMonitoring(); setPalSyncBadge(true); } catch (err) { setPalSyncBadge(false, err); } }
+                else { setPalSyncBadge(false, e); }
+            });
+        } else {
+            fetchGviz(SHEET_ID, GID_DAYA, 'daya', function(j, e1) {
+                if (j) { dayaData = parseFixed(j, COL_DAYA); updateKpiAndCharts(dayaData); }
+                fetchGviz(SHEET_ID, GID_PELANGGAN, 'pelanggan', function(j2, e2) {
+                    if (j2) pelangganData = parseFixed(j2, COL_PELANGGAN);
+                    renderDetail(!!j && !!j2, e1 || e2);
+                });
+            });
+        }
+    }
+
+    function updateSheetButtons() {
+        const map = { daya: 'tabSheetDaya', pelanggan: 'tabSheetPelanggan', combined: 'tabSheetGabung', pal: 'tabSheetPal' };
+        Object.keys(map).forEach(function(k) {
+            const b = document.getElementById(map[k]);
+            if (!b) return;
+            b.className = (k === selectedView) 
+                ? 'py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-700 shadow-sm transition'
+                : 'py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition';
+        });
+    }
+
+    function renderDetail(live, err) {
+        const thead = document.getElementById('detailHeadRow');
+        const tbody = document.getElementById('detailTableBody');
+        const D = dayaData || fallbackDaya;
+        const P = pelangganData || fallbackPelanggan;
+
+        if (selectedView === 'pal') {
+            const pd = palData || [];
+            document.getElementById('detilTitle').innerText = 'Monitoring PAL UP3 Padang 2026';
+            document.getElementById('detilSubtitle').innerText = 'Data live — ' + pd.length + ' baris';
+            thead.innerHTML = '<th class="p-3">No</th><th class="p-3">Nama</th><th class="p-3">Daya Baru</th><th class="p-3">ULP</th><th class="p-3">Ket. Bayar</th><th class="p-3">Status</th><th class="p-3">Jenis</th><th class="p-3">Vendor</th><th class="p-3">Catatan Material</th><th class="p-3">% Pekerjaan</th><th class="p-3">Estimasi</th><th class="p-3">Kategori</th>';
+            tbody.innerHTML = pd.map(function(r, i) {
+                const sc = palStatusBadgeClass(r.status);
+                return '<tr class="hover:bg-slate-50 transition"><td class="p-3 text-xs">' + (i+1) + '</td><td class="p-3 font-semibold text-blue-700 max-w-[200px] truncate">' + esc(r.nama) + '</td><td class="p-3">' + palDayaBaruCell(r.dayaBaru) + '</td><td class="p-3">' + esc(r.ulp) + '</td><td class="p-3">' + esc(r.ketBayar) + '</td><td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ' + sc + '">' + esc(r.status||'-') + '</span></td><td class="p-3">' + esc(r.jenis) + '</td><td class="p-3 max-w-[150px] truncate">' + esc(r.vendor) + '</td><td class="p-3 max-w-[160px] truncate">' + esc(r.catatanMaterial || '-') + '</td><td class="p-3">' + esc(r.presentase) + '</td><td class="p-3">' + palEstimasiCell(r.estimasi) + '</td><td class="p-3">' + esc(r.kategori) + '</td></tr>';
+            }).join('');
+        } else if (selectedView === 'daya') {
+            document.getElementById('detilTitle').innerText = 'Rincian Penambahan Daya per ULP';
+            thead.innerHTML = '<th class="p-4">Kode</th><th class="p-4">ULP</th><th class="p-4 text-right">PBD Nov (VA)</th><th class="p-4 text-right">Target ΔDaya</th><th class="p-4 text-right">Realisasi ΔDaya</th>';
+            tbody.innerHTML = D.map(function(r) {
+                const c = r.real >= r.target ? 'text-emerald-600' : 'text-rose-600';
+                return '<tr class="' + (r.total?'bg-blue-50/70':'hover:bg-slate-50') + '"><td class="p-4 font-mono text-xs">' + r.kode + '</td><td class="p-4 font-semibold text-blue-700">' + r.ulp + '</td><td class="p-4 text-right">' + fmtInt(r.pb) + '</td><td class="p-4 text-right">' + fmtMVA(r.target) + '</td><td class="p-4 text-right font-bold ' + c + '">' + fmtMVA(r.real) + '</td></tr>';
+            }).join('');
+        } else if (selectedView === 'pelanggan') {
+            document.getElementById('detilTitle').innerText = 'Rincian Penambahan Pelanggan per ULP';
+            thead.innerHTML = '<th class="p-4">Kode</th><th class="p-4">ULP</th><th class="p-4 text-right">PB Nov</th><th class="p-4 text-right">Target Δ</th><th class="p-4 text-right">Realisasi Δ</th>';
+            tbody.innerHTML = P.map(function(r) {
+                const c = r.real >= r.target ? 'text-emerald-600' : 'text-rose-600';
+                return '<tr class="' + (r.total?'bg-blue-50/70':'hover:bg-slate-50') + '"><td class="p-4 font-mono text-xs">' + r.kode + '</td><td class="p-4 font-semibold text-blue-700">' + r.ulp + '</td><td class="p-4 text-right">' + fmtInt(r.pb) + '</td><td class="p-4 text-right">' + fmtInt(r.target) + '</td><td class="p-4 text-right font-bold ' + c + '">' + fmtInt(r.real) + '</td></tr>';
+            }).join('');
+        } else {
+            document.getElementById('detilTitle').innerText = 'Gabungan DAYA + PELANGGAN';
+            thead.innerHTML = '<th class="p-4">Kode</th><th class="p-4">ULP</th><th class="p-4 text-right bg-sky-50/50">PB</th><th class="p-4 text-right bg-sky-50/50">Tgt ΔPlg</th><th class="p-4 text-right bg-sky-50/50">Real ΔPlg</th><th class="p-4 text-right bg-amber-50/50">PBD</th><th class="p-4 text-right bg-amber-50/50">Tgt ΔDaya</th><th class="p-4 text-right bg-amber-50/50">Real ΔDaya</th>';
+            const pMap = {}; P.forEach(function(r) { pMap[r.kode] = r; });
+            tbody.innerHTML = D.map(function(r) {
+                const p = pMap[r.kode] || {};
+                return '<tr class="' + (r.total?'bg-blue-50/70':'hover:bg-slate-50') + '"><td class="p-4 font-mono text-xs">' + r.kode + '</td><td class="p-4 font-semibold text-blue-700">' + r.ulp + '</td><td class="p-4 text-right bg-sky-50/30">' + fmtInt(p.pb) + '</td><td class="p-4 text-right bg-sky-50/30">' + fmtInt(p.target) + '</td><td class="p-4 text-right font-bold bg-sky-50/30">' + fmtInt(p.real) + '</td><td class="p-4 text-right bg-amber-50/30">' + fmtInt(r.pb) + '</td><td class="p-4 text-right bg-amber-50/30">' + fmtMVA(r.target) + '</td><td class="p-4 text-right font-bold bg-amber-50/30">' + fmtMVA(r.real) + '</td></tr>';
+            }).join('');
+        }
+        document.getElementById('syncBadge').innerHTML = live ? '<i class="fas fa-cloud-download-alt mr-1 text-emerald-600"></i> Live' : '<i class="fas fa-exclamation-triangle mr-1 text-amber-600"></i> Cadangan';
+        document.getElementById('lastSync').innerText = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+        if (err) showToast('Gagal muat: ' + err.message);
+        setStatusBanner(live, err);
+    }
+
+    // ============================================================
+    //  FITUR MONITORING PAL
+    // ============================================================
+    function pullPalData() {
+        showToast('Menarik data PAL dari spreadsheet...');
+        fetchGviz(PAL_SHEET_ID, PAL_GID, 'pal_pull', function(j, e) {
+            if (j) {
+                try {
+                    palData = parsePAL(j);
+                    palVisibleKategori.clear();
+                    renderPalMonitoring();
+                    setPalSyncBadge(true);
+                    showToast('✅ Data PAL berhasil ditarik: ' + palData.length + ' baris');
+                } catch (err) { setPalSyncBadge(false, err); showToast('❌ Gagal parse: ' + err.message); }
+            } else { setPalSyncBadge(false, e); showToast('❌ Gagal tarik data: ' + (e ? e.message : 'timeout')); }
+        });
+    }
+
+    function renderPalMonitoring() {
+        const pd = palData || [];
+        const tbody = document.getElementById('palMonitoringBody');
+        
+        // 🆕 Auto-isi 3 dropdown
+        syncStatusFilter();
+        syncKategoriFilter();
+        syncVendorFilter();
+        
+        const total = pd.length;
+        const lunas = pd.filter(function(r) { return /BAYAR|LUNAS/i.test(r.ketBayar); }).length;
+        const prioritasTinggi = pd.filter(function(r) { return /KDMP|SPPG|MBG/i.test(r.kategori); }).length;
+        
+        document.getElementById('palKpiTotal').innerText = total;
+        document.getElementById('palKpiLunas').innerText = lunas;
+        document.getElementById('palKpiPrioritas').innerText = prioritasTinggi;
+        
+        // 🆕 Ganti search → filter vendor
+        const vendor = document.getElementById('filterVendor').value;
+        const ulp = document.getElementById('filterUlp').value;
+        const bayar = document.getElementById('filterBayar').value;
+        const status = document.getElementById('filterStatus').value;
+        const kategori = document.getElementById('filterKategori').value;
+        
+        const norm = function(s) { return String(s || '').trim().toUpperCase().replace(/\s+/g, ' '); };
+        const filtered = pd.filter(function(r) {
+            const matchVendor = !vendor || norm(r.vendor) === norm(vendor); // 🆕 exact match vendor
+            const matchUlp = !ulp || r.ulp === ulp;
+            const matchBayar = !bayar || r.ketBayar === bayar;
+            const matchStatus = !status || norm(r.status) === norm(status);
+            const matchKategori = !kategori || r.kategori === kategori;
+            return matchVendor && matchUlp && matchBayar && matchStatus && matchKategori;
+        });
+        
+        document.getElementById('palRowCount').innerText = filtered.length;
+        document.getElementById('palTotalCount').innerText = total;
+        document.getElementById('palLastSync').innerText = new Date().toLocaleTimeString('id-ID');
+        
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="12" class="p-8 text-center text-slate-400">Tidak ada data yang cocok dengan filter.</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = filtered.map(function(r, i) {
+            const noAgenda = r.noAgenda || ('row_' + i);
+            const statusBadge = palStatusBadgeClass(r.status);
+            const bayarBadge = /BAYAR|LUNAS/i.test(r.ketBayar) ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold';
+            
+            const isHidden = !palVisibleKategori.has(noAgenda);
+            let kategoriCell = '';
+            if (isHidden) {
+                kategoriCell = '<div class="flex items-center justify-center space-x-1.5">' +
+                    '<span class="kategori-hidden text-xs">••••••</span>' +
+                    '<button onclick="toggleKategoriRow(\'' + esc(noAgenda) + '\')" class="kategori-toggle text-slate-400 hover:text-blue-600 p-1" title="Tampilkan Kategori">' +
+                        '<i class="fas fa-eye text-xs"></i>' +
+                    '</button>' +
+                '</div>';
+            } else {
+                kategoriCell = '<div class="flex items-center justify-center space-x-1.5">' +
+                    '<span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[11px] font-semibold" title="' + esc(r.kategori) + '">' + esc(r.kategori || '-') + '</span>' +
+                    '<button onclick="toggleKategoriRow(\'' + esc(noAgenda) + '\')" class="kategori-toggle text-purple-500 hover:text-rose-600 p-1" title="Sembunyikan Kategori">' +
+                        '<i class="fas fa-eye-slash text-xs"></i>' +
+                    '</button>' +
+                '</div>';
+            }
+            
+            const pctNum = parseFloat(String(r.presentase).replace('%', '').replace(',', '.')) || 0;
+            const pctColor = pctNum >= 100 ? 'text-emerald-600' : pctNum >= 50 ? 'text-blue-600' : pctNum > 0 ? 'text-amber-600' : 'text-slate-400';
+            
+            return '<tr class="hover:bg-slate-50 transition" data-noagenda="' + esc(noAgenda) + '" data-kategori-value="' + esc(r.kategori) + '">' +
+                '<td class="p-3 text-slate-500 font-mono text-xs">' + (i+1) + '</td>' +
+                '<td class="p-3 font-semibold text-blue-700 max-w-[180px] truncate" title="' + esc(r.nama) + '">' + esc(r.nama) + '</td>' +
+                '<td class="p-3">' + palDayaBaruCell(r.dayaBaru) + '</td>' +
+                '<td class="p-3 text-slate-600 text-xs">' + esc(r.ulp) + '</td>' +
+                '<td class="p-3 ' + bayarBadge + ' text-xs">' + esc(r.ketBayar || '-') + '</td>' +
+                '<td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ' + statusBadge + '">' + esc(r.status || '-') + '</span></td>' +
+                '<td class="p-3 text-slate-600 text-xs">' + esc(r.jenis || '-') + '</td>' +
+                '<td class="p-3 text-slate-600 max-w-[130px] truncate text-xs" title="' + esc(r.vendor) + '">' + esc(r.vendor || '-') + '</td>' +
+                '<td class="p-3 text-slate-600 max-w-[160px] truncate text-xs" title="' + esc(r.catatanMaterial) + '">' + esc(r.catatanMaterial || '-') + '</td>' +
+                '<td class="p-3"><span class="font-bold ' + pctColor + ' text-xs">' + esc(r.presentase || '0') + '</span></td>' +
+                '<td class="p-3">' + palEstimasiCell(r.estimasi) + '</td>' +
+                '<td class="p-3 kategori-cell">' + kategoriCell + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function filterPalTable() { renderPalMonitoring(); }
+
+    // 🆕 Reset filter (search diganti vendor)
+    function resetPalFilter() {
+        document.getElementById('filterVendor').value = '';
+        document.getElementById('filterUlp').value = '';
+        document.getElementById('filterBayar').value = '';
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterKategori').value = '';
+        filterPalTable();
+        showToast('Filter direset');
+    }
+
+    // ============================================================
+    //  BUKA SPREADSHEET & EXPORT
+    // ============================================================
+    function openPalSpreadsheet() {
+        const url = 'https://docs.google.com/spreadsheets/d/' + PAL_SHEET_ID + '/edit?gid=' + PAL_GID + '#gid=' + PAL_GID;
+        window.open(url, '_blank', 'noopener');
+        showToast('Membuka Google Spreadsheet PAL...');
+    }
+
+    function exportPalExcel() {
+        if (!palData || palData.length === 0) { showToast('Tidak ada data PAL untuk diekspor'); return; }
+        const head = ['No', 'Nama Pelanggan', 'Daya Baru (VA)', 'ULP', 'Keterangan Bayar', 'Status', 'Jenis Permohonan', 'Vendor', 'Catatan Material', '% Pekerjaan', 'Estimasi Selesai', 'Kategori Prioritas'];
+        const body = palData.map(function(r, i) { return [i+1, r.nama, r.dayaBaru, r.ulp, r.ketBayar, r.status, r.jenis, r.vendor, r.catatanMaterial, r.presentase, r.estimasi, r.kategori]; });
+        const aoa = [['MONITORING PAL UP3 PADANG - ' + new Date().toLocaleDateString('id-ID')], [], head].concat(body);
+        if (typeof XLSX !== 'undefined') {
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = head.map(function() { return { wch: 20 }; });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'PAL');
+            XLSX.writeFile(wb, 'Monitoring_PAL_' + Date.now() + '.xlsx');
+            showToast('✅ Export Excel PAL berhasil');
+        }
+    }
+
+    // ============================================================
+    //  CHARTS (DASHBOARD)
+    // ============================================================
+    function updateKpiAndCharts(data) {
+        const t = data.find(function(r) { return r.total; });
+        if (!t) return;
+        document.getElementById('kpiTarget').innerText = t.target.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MVA';
+        document.getElementById('kpiRealisasi').innerText = t.real.toLocaleString('id-ID', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' MVA';
+        const pct = t.real / t.target * 100;
+        document.getElementById('kpiPersen').innerText = pct.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+        document.getElementById('kpiBar').style.width = Math.min(pct, 100) + '%';
+        initCharts(data);
+    }
+
+    function initCharts(data) {
+        const u = (data || fallbackDaya).filter(function(r) { return !r.total; });
+        const l = u.map(function(r) { return r.ulp; });
+        const t = u.map(function(r) { return r.target; });
+        const re = u.map(function(r) { return r.real; });
+        if (mainChart) mainChart.destroy();
+        if (ulpChart) ulpChart.destroy();
+        mainChart = new Chart(document.getElementById('mainChart').getContext('2d'), {
+            type: 'bar',
+            data: { labels: l, datasets: [{ label: 'Target (MVA)', data: t, backgroundColor: '#CBD5E1', borderRadius: 6 }, { label: 'Realisasi (MVA)', data: re, backgroundColor: '#005B8F', borderRadius: 6 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { x: { ticks: { font: { size: 10 } } } } }
+        });
+        ulpChart = new Chart(document.getElementById('ulpChart').getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: l, datasets: [{ data: re, backgroundColor: ['#005B8F','#00A2E9','#FFF200','#10B981','#F59E0B','#8B5CF6','#EC4899','#14B8A6','#F97316','#6366F1'], borderWidth: 2 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } } }
+        });
+    }
+
+    // ============================================================
+    //  FORM ENTRI
+    // ============================================================
+    function autoFillKodeUnit() {
+        const v = document.getElementById('inputUlp').value;
+        document.getElementById('inputKodeUnit').value = v ? v.split('|')[0] : '';
+    }
+    function updateFormLabels() {
+        const c = FORM_CONFIG[document.getElementById('inputSheet').value];
+        document.getElementById('labelCol1').innerText = c.c1;
+        document.getElementById('labelCol2').innerText = c.c2;
+        document.getElementById('labelCol3').innerText = c.c3;
+        document.getElementById('inputCol1').step = c.s1;
+        document.getElementById('inputCol2').step = c.s2;
+        document.getElementById('inputCol3').step = c.s3;
+    }
+    function resetForm() {
+        document.getElementById('formUpdateData').reset();
+        document.getElementById('inputKodeUnit').value = '';
+        updateFormLabels();
+    }
+    function submitToSpreadsheet(e) {
+        e.preventDefault();
+        const u = document.getElementById('inputUlp').value;
+        if (!u) { showToast('Pilih ULP!'); return; }
+        const sheet = document.getElementById('inputSheet').value;
+        const c1 = document.getElementById('inputCol1').value;
+        const c2 = document.getElementById('inputCol2').value;
+        const c3 = document.getElementById('inputCol3').value;
+        if (!c1 && !c2 && !c3) { showToast('Isi minimal satu kolom!'); return; }
+        const payload = { sheetName: sheet, kodeUnit: u.split('|')[0], ulp: u.split('|')[1], pb: c1, target: c2, real: c3 };
+        const btn = document.getElementById('btnSubmit');
+        const t = document.getElementById('btnText');
+        btn.disabled = true; t.innerText = 'Menyimpan...';
+        fetch(GAS_WEB_APP_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+            .then(function() { showToast('Terkirim! Memverifikasi...'); setTimeout(function() { loadView(sheet === 'PELANGGAN' ? 'pelanggan' : 'daya'); }, 2500); })
+            .catch(function(e) { showToast('Gagal: ' + e.message); })
+            .finally(function() { btn.disabled = false; t.innerText = 'Simpan ke Spreadsheet'; });
+    }
+
+    // ============================================================
+    //  DOWNLOAD
+    // ============================================================
+    function fileStamp() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+    function getExportData() {
+        const D = dayaData || fallbackDaya, P = pelangganData || fallbackPelanggan;
+        if (selectedView === 'daya') return { title: 'PENAMBAHAN DAYA', head: ['KODE','ULP','PBD NOV','TARGET','REALISASI'], body: D.map(function(r) { return [r.kode, r.ulp, r.pb, r.target, r.real]; }) };
+        if (selectedView === 'pelanggan') return { title: 'PENAMBAHAN PELANGGAN', head: ['KODE','ULP','PB','TARGET','REALISASI'], body: P.map(function(r) { return [r.kode, r.ulp, r.pb, r.target, r.real]; }) };
+        const pMap = {}; P.forEach(function(r) { pMap[r.kode] = r; });
+        return { title: 'GABUNGAN', head: ['KODE','ULP','PB','TGT ΔPlg','REAL','PBD','TGT ΔDaya','REAL'], body: D.map(function(r) { const p = pMap[r.kode] || {}; return [r.kode, r.ulp, p.pb, p.target, p.real, r.pb, r.target, r.real]; }) };
+    }
+    function triggerDownload(format) {
+        const exp = getExportData();
+        try {
+            if (format === 'excel') {
+                const aoa = [['PROGNOSA ' + exp.title + ' - UP3 PADANG'], ['Data ' + new Date().toLocaleDateString('id-ID')], [], exp.head].concat(exp.body);
+                if (typeof XLSX !== 'undefined') {
+                    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = exp.head.map(function() { return { wch: 18 }; });
+                    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'LAPORAN');
+                    XLSX.writeFile(wb, 'Laporan_' + exp.title + '_' + fileStamp() + '.xlsx');
+                }
+            } else if (format === 'pdf') {
+                const jsPDF = window.jspdf.jsPDF;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                doc.setFontSize(13); doc.setTextColor(0,91,143); doc.text('PROGNOSA ' + exp.title, 14, 14);
+                doc.autoTable({ startY: 20, head: [exp.head], body: exp.body, theme: 'striped', headStyles: { fillColor: [0,91,143], fontSize: 8 }, bodyStyles: { fontSize: 7 } });
+                doc.save('Laporan_' + exp.title + '_' + fileStamp() + '.pdf');
+            } else if (format === 'jpg') {
+                const g = document.getElementById('viewGrafisContainer');
+                const wasHidden = g.classList.contains('hidden');
+                if (wasHidden) g.classList.remove('hidden');
+                setTimeout(function() {
+                    html2canvas(g, { backgroundColor: '#f8fafc', scale: 2, useCORS: true }).then(function(c) {
+                        const a = document.createElement('a'); a.download = 'Grafik_' + fileStamp() + '.jpg'; a.href = c.toDataURL('image/jpeg', 0.92); a.click();
+                        if (wasHidden) g.classList.add('hidden');
+                    });
+                }, 200);
+            }
+            document.getElementById('downloadModalDesc').innerHTML = 'File <strong>' + format.toUpperCase() + '</strong> laporan <strong>' + exp.title + '</strong> berhasil diunduh.';
+            document.getElementById('downloadModal').classList.remove('hidden');
+        } catch (e) { showToast('Gagal: ' + e.message); }
+    }
+    function closeModal() { document.getElementById('downloadModal').classList.add('hidden'); }
+    function handleFileSelect(e) { if (e.target.files.length > 0) document.getElementById('fileNameDisplay').innerText = 'File: ' + e.target.files[0].name; }
+    function processUpload() { showToast('Data diunggah!'); setTimeout(function() { switchTab('dashboard'); }, 1000); }
+    function showToast(m) { const t = document.getElementById('toast'); document.getElementById('toastMsg').innerText = m; t.classList.remove('hidden'); setTimeout(function() { t.classList.add('hidden'); }, 4000); }
+
+    // ============================================================
+    //  NAVIGASI
+    // ============================================================
+    function switchTab(t) {
+        ['dashboard', 'pal', 'upload', 'entri'].forEach(function(x) {
+            document.getElementById('tab-' + x).classList.add('hidden');
+            const n = document.getElementById('nav-' + x);
+            if (n) { n.classList.remove('active'); }
+        });
+        document.getElementById('tab-' + t).classList.remove('hidden');
+        const a = document.getElementById('nav-' + t);
+        if (a) a.classList.add('active');
+        
+        const titles = {
+            dashboard: ['Dashboard Monitoring & Laporan', 'Pantau capaian target, realisasi, dan unduh laporan'],
+            pal: ['Dashboard Monitoring Data PAL', 'Pemantauan progres penyambungan, material, vendor, dan prioritas pelanggan'],
+            upload: ['Upload Data Laporan', 'Unggah file rekapitulasi'],
+            entri: ['Entri Harian & Verifikasi', 'Input data ke Google Spreadsheet']
+        };
+        document.getElementById('pageTitle').innerText = titles[t][0];
+        document.getElementById('pageSubtitle').innerText = titles[t][1];
+        
+        if (t === 'pal') {
+            if (!palData || palData.length === 0) { pullPalData(); }
+            else { renderPalMonitoring(); }
+        }
+    }
+
+    function switchRole() {
+        const r = document.getElementById('roleSwitcher').value;
+        const a = document.getElementById('adminMenuSection');
+        const b = document.getElementById('roleBadge');
+        if (r === 'viewer') {
+            a.classList.add('hidden');
+            b.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-300';
+            b.innerHTML = '<i class="fas fa-eye mr-1"></i> Mode: VIEWER';
+            switchTab('dashboard');
+        } else {
+            a.classList.remove('hidden');
+            b.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300';
+            b.innerHTML = '<i class="fas fa-crown mr-1"></i> Mode: ADMIN';
+        }
+    }
+
+    function setViewMode(m) {
+        const g = document.getElementById('viewGrafisContainer');
+        const d = document.getElementById('viewDetilContainer');
+        const bg = document.getElementById('btnViewGrafis');
+        const bd = document.getElementById('btnViewDetil');
+        if (m === 'grafis') {
+            g.classList.remove('hidden'); d.classList.add('hidden');
+            bg.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-700 shadow-sm transition';
+            bd.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition';
+        } else {
+            g.classList.add('hidden'); d.classList.remove('hidden');
+            bd.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-700 shadow-sm transition';
+            bg.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-800 transition';
+            loadView(selectedView);
+        }
+    }
+
+    // ============================================================
+    //  INIT
+    // ============================================================
+    window.addEventListener('load', function() {
+        console.log('Dashboard dimuat');
+        loadView('daya');
+        initCharts(fallbackDaya);
+        updateFormLabels();
+    });
+</script>
+</body>
+</html>
